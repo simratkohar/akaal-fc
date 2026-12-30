@@ -251,7 +251,7 @@ function pageCalendrier() {
 function carteMatch(m, estProchain = false) {
   const r = resultat(m), d = D(m.date), eqs = equipesOrdre(m);
   let droiteHaut = '';
-  if (m.joue) droiteHaut = `<span class="chip ${r === 'V' ? 'vert' : r === 'D' ? 'rouge' : ''}">${r}</span>`;
+  if (m.joue) droiteHaut = m.nonCompte ? `<span class="chip">Non compté</span>` : `<span class="chip ${r === 'V' ? 'vert' : r === 'D' ? 'rouge' : ''}">${r}</span>`;
   else if (etatMatch(m) === 'attente') droiteHaut = `<span class="chip orange">Terminé</span>`;
   else { const x = reponse(m.id, Store.moi); droiteHaut = x === 'present' ? `<span class="chip vert">Présent</span>` : x === 'absent' ? `<span class="chip rouge">Absent</span>` : `<span class="chip orange">En attente</span>`; }
   const c = !m.joue ? compteurs(m) : null;
@@ -283,7 +283,7 @@ function pageMatch(id, onglet) {
   let h = `<a class="retour" href="#/calendrier">${ic('arrow_back')} Calendrier</a>
   <section class="carte entete-match rayures or">
     <div class="entre"><div class="ligne-date">${ic('calendar_today')}${maj1(fmtJour(m.date))} · ${fmtHeure(m.date)}</div>${r ? `<span class="chip ${r === 'V' ? 'vert' : r === 'D' ? 'rouge' : ''}">${RES_TXT[r]}</span>` : ({ attente: `<span class="chip orange">Terminé</span>`, encours: `<span class="chip vert">En cours</span>` })[etatMatch(m)] || `<span class="chip orange">À venir</span>`}</div>
-    <div class="sb">${eq(g)}<div>${m.forfait ? `<div class="res" style="font-size:46px;color:var(--or-2)">FORFAIT<small>${m.forfait === 'nous' ? esc(NOUS()) : esc(adv(m).nom)}</small></div>` : m.joue ? `<div class="res"><span class="${g.nous ? 'nous' : ''}">${g.score}</span> - <span class="${d.nous ? 'nous' : ''}">${d.score}</span><small>${m.forfait ? (m.forfait === 'nous' ? `Forfait ${esc(NOUS())}` : `Forfait ${esc(adv(m).nom)}`) : 'Score final'}</small></div>` : etatMatch(m) === 'attente' ? `<div class="res">? - ?<small>Score à saisir</small></div>` : `<div class="heure-grande">${fmtHeure2(m.date)}</div>`}</div>${eq(d)}</div>
+    <div class="sb">${eq(g)}<div>${m.forfait ? `<div class="res" style="font-size:46px;color:var(--or-2)">FORFAIT<small>${m.forfait === 'nous' ? esc(NOUS()) : esc(adv(m).nom)}</small></div>` : m.joue ? `<div class="res"><span class="${g.nous ? 'nous' : ''}">${g.score}</span> - <span class="${d.nous ? 'nous' : ''}">${d.score}</span><small>${m.forfait ? (m.forfait === 'nous' ? `Forfait ${esc(NOUS())}` : `Forfait ${esc(adv(m).nom)}`) : m.nonCompte ? 'Non compté (FSGT)' : 'Score final'}</small></div>` : etatMatch(m) === 'attente' ? `<div class="res">? - ?<small>Score à saisir</small></div>` : `<div class="heure-grande">${fmtHeure2(m.date)}</div>`}</div>${eq(d)}</div>
     <div class="tricolore fin mt16"></div>
     <div class="chips mt12" style="justify-content:center"><span class="chip plein">${esc(typeCourt(m))}</span><span class="chip">Foot à ${esc(m.format)}</span></div>
   </section>
@@ -452,26 +452,48 @@ function tableauClassement(l) {
     </tbody></table></div>`;
 }
 /* Lien #/classement/<code> : remplit le tableau d'un coup (capitaine) */
+// Le lien contient soit les lignes, soit { titre, lignes }
+const lienClassement = code => { const x = decodeEmails(code); return Array.isArray(x) ? { lignes: x } : x && Array.isArray(x.lignes) ? x : null; };
+// Enregistre le tableau en cours, sans perdre son titre ni les anciens classements
+function sauverClassement(lignes, titre) {
+  const c = Store.get('equipe', 'classement') || {};
+  return Store.set('equipe', 'classement', { lignes, maj: new Date().toISOString().slice(0, 10), titre: titre ?? c.titre ?? '', archives: c.archives || [] });
+}
 async function enregistrerClassementLien(code) {
-  const lignes = decodeEmails(code); if (!Array.isArray(lignes)) return toast('Lien invalide');
-  if (await Store.set('equipe', 'classement', { lignes, maj: new Date().toISOString().slice(0, 10) })) { toast('Classement mis à jour ✓'); location.replace('#/classement'); }
+  const x = lienClassement(code); if (!x) return toast('Lien invalide');
+  if (await sauverClassement(x.lignes, x.titre)) { toast('Classement mis à jour ✓'); App.etat.clTab = null; location.replace('#/classement'); }
+}
+// Nouvelle poule : le classement actuel est rangé (consultable), on repart d'un tableau vide
+async function nouvellePhase() {
+  const c = Store.get('equipe', 'classement') || {};
+  const titre = prompt('Nom du nouveau classement (ex. « Poule A · 2e partie ») :', '');
+  if (titre === null) return;
+  const archives = [...(c.archives || [])];
+  if ((c.lignes || []).length) archives.push({ titre: c.titre || 'Classement précédent', lignes: c.lignes, maj: c.maj || '' });
+  if (await Store.set('equipe', 'classement', { lignes: [], maj: '', titre: titre.trim(), archives })) { App.etat.clTab = null; toast('Nouveau classement prêt : colle le tableau'); render(); }
 }
 function pageClassement(code) {
   const cfg = Store.config(), c = Store.get('equipe', 'classement'), l = classementFSGT();
   let h = `<a class="retour" href="#/stats">${ic('arrow_back')} Stats</a>`;
   if (code) {
-    const lignes = decodeEmails(code);
-    if (!Array.isArray(lignes)) return h + vide('Lien invalide', 'link_off');
+    const x = lienClassement(code);
+    if (!x) return h + vide('Lien invalide', 'link_off');
     if (!Store.capitaine) return h + vide('Réservé au capitaine', 'lock');
-    return h + sec('Nouveau classement', 'format_list_numbered') + `<div class="carte pad"><span class="label or">Aperçu avant enregistrement</span>${tableauClassement(trierClassement(lignes))}</div>
+    return h + sec('Nouveau classement', 'format_list_numbered') + `<div class="carte pad"><span class="label or">Aperçu avant enregistrement${x.titre ? ' · ' + esc(x.titre) : ''}</span>${tableauClassement(trierClassement(x.lignes))}</div>
       <button class="btn" onclick="enregistrerClassementLien('${esc(code)}')">${ic('save')} Enregistrer ce classement</button><a class="btn gris" href="#/classement">Annuler</a>`;
   }
-  h += sec(`Classement ${esc(cfg.championnat || 'FSGT')}`, 'format_list_numbered', c?.maj ? 'MAJ ' + esc(c.maj.split('-').reverse().join('/')) : '');
-  h += `<div class="carte pad"><span class="label or">${esc(cfg.groupe || '')}</span>${tableauClassement(l)}</div>`;
+  // Onglets : classement en cours + anciens (ex. brassage de la 1re partie)
+  const arch = c?.archives || [], t = App.etat.clTab ?? -1, vu = t >= 0 && arch[t] ? arch[t] : null;
+  if (arch.length) h += `<div class="seg mt16"><button class="${!vu ? 'on' : ''}" onclick="App.etat.clTab=-1;render()">${esc(c.titre || 'En cours')}</button>${arch.map((a, i) => `<button class="${vu && t === i ? 'on' : ''}" onclick="App.etat.clTab=${i};render()">${esc(a.titre)}</button>`).join('')}</div>`;
+  const maj = (vu || c)?.maj;
+  h += sec(`Classement ${esc(cfg.championnat || 'FSGT')}`, 'format_list_numbered', maj ? 'MAJ ' + esc(maj.split('-').reverse().join('/')) : '');
+  h += `<div class="carte pad"><span class="label or">${esc((vu ? vu.titre : c?.titre) || cfg.groupe || '')}</span>${tableauClassement(vu ? trierClassement(vu.lignes) : l)}</div>`;
+  if (vu) return h;
   h += `<a class="btn sec" href="https://www.footfsgtidf.org/" target="_blank" rel="noopener">${ic('open_in_new')} Classement officiel</a>
     <p class="aide" style="text-align:center">Sur le site : <b>Football à 7 → 93 Groupe 1</b></p>`;
   if (Store.capitaine) h += `<button class="btn" onclick="formCollerClassement()">${ic('content_paste')} Coller le classement</button>
-    <button class="btn gris" onclick="formClassement()">${ic('edit')} Modifier à la main</button>`;
+    <button class="btn gris" onclick="formClassement()">${ic('edit')} Modifier à la main</button>
+    <button class="btn gris" onclick="nouvellePhase()">${ic('add')} Nouvelle poule (garder ce classement)</button>`;
   return h;
 }
 

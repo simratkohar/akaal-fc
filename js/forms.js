@@ -186,7 +186,7 @@ function formResultat(id) {
   if (!Store.capitaine) return;
   const m = Store.get('matchs', id);
   const presents = compteurs(m).p;
-  F = { id, forfait: m.forfait || '', nous: m.scoreNous ?? '', eux: m.scoreEux ?? '', hdm: m.hommeDuMatch || '',
+  F = { id, forfait: m.forfait || '', nonCompte: m.nonCompte ? 'oui' : '', nous: m.scoreNous ?? '', eux: m.scoreEux ?? '', hdm: m.hommeDuMatch || '',
     buts: butsDe(id).map(b => ({ buteur: b.buteur, passeur: b.passeur || '', minute: b.minute ?? '' })),
     ontJoue: new Set((m.ontJoue && m.ontJoue.length) ? m.ontJoue : presents) };
   rendreResultat();
@@ -214,6 +214,8 @@ function rendreResultat() {
     <button class="ajout" onclick="syncResultat();F.buts.push({buteur:tousJoueurs().find(j=>F.ontJoue.has(j.id))?.id||'csc',passeur:'',minute:''});rendreResultat()">${ic('add')} Ajouter un but</button>
     <label class="f">Homme du match (ton choix)</label>
     <select class="in" id="r-hdm">${optionsJoueurs(F.hdm, { vide: true, ids: F.ontJoue })}</select>
+    <label class="f">Compte dans le bilan de l’équipe ?</label>${choixHtml('nonCompte', ['', 'oui'], F.nonCompte, x => x ? 'Non (annulé par la FSGT)' : 'Oui', 'syncResultat();rendreResultat()')}
+    ${F.nonCompte ? '<p class="aide">Le match reste dans le calendrier avec la mention « Non compté ». Il sort du bilan (V/N/D, buts pour/contre), mais les buts, passes et matchs joués restent dans les stats des joueurs.</p>' : ''}
 `}
     <button class="btn" onclick="enregistrerResultat()">${ic('sports_score')} Valider le résultat</button>
     ${m.joue ? `<button class="btn danger" onclick="annulerResultat('${m.id}')">Remettre le match « à venir »</button>` : ''}`);
@@ -224,7 +226,7 @@ async function enregistrerResultat() {
   syncResultat();
   const m = Store.get('matchs', F.id);
   if (F.forfait) {
-    const ops = [{ op: 'patch', col: 'matchs', id: m.id, obj: { forfait: F.forfait, joue: true, scoreNous: F.nous === '' ? 0 : +F.nous, scoreEux: F.eux === '' ? 0 : +F.eux,
+    const ops = [{ op: 'patch', col: 'matchs', id: m.id, obj: { forfait: F.forfait, nonCompte: false, joue: true, scoreNous: F.nous === '' ? 0 : +F.nous, scoreEux: F.eux === '' ? 0 : +F.eux,
       ontJoue: [], hommeDuMatch: null, votesFin: null, notes: {} } }];
     butsDe(m.id).forEach(b => ops.push({ op: 'del', col: 'buts', id: b.id }));
     if (await Store.batch(ops)) { fermerFeuille(); toast('Forfait enregistré'); location.replace('#/match/' + m.id + '/stats'); }
@@ -234,7 +236,7 @@ async function enregistrerResultat() {
   const nous = +F.nous, eux = +F.eux;
   if (F.buts.length !== nous && !confirm(`Le score indique ${nous} but(s) pour nous, mais ${F.buts.length} buteur(s) saisi(s). Valider quand même ?`)) return;
   const ops = [{ op: 'patch', col: 'matchs', id: m.id, obj: {
-    forfait: null, scoreNous: nous, scoreEux: eux, joue: true, ontJoue: [...F.ontJoue], hommeDuMatch: F.hdm || null } }];
+    forfait: null, nonCompte: !!F.nonCompte, scoreNous: nous, scoreEux: eux, joue: true, ontJoue: [...F.ontJoue], hommeDuMatch: F.hdm || null } }];
   butsDe(m.id).forEach(b => ops.push({ op: 'del', col: 'buts', id: b.id }));
   F.buts.forEach(b => ops.push({ op: 'set', col: 'buts', id: nouvelId(), obj: { match: m.id, buteur: b.buteur, passeur: b.passeur && b.passeur !== b.buteur ? b.passeur : null, minute: b.minute === '' ? null : +b.minute } }));
   if (await Store.batch(ops)) { fermerFeuille(); toast('Résultat enregistré ⚽'); location.replace('#/match/' + m.id + '/stats'); }
@@ -461,13 +463,13 @@ function apercuCollerClassement() {
 }
 async function enregistrerCollerClassement() {
   if (!F.colle?.length) return;
-  if (await Store.set('equipe', 'classement', { lignes: F.colle, maj: new Date().toISOString().slice(0, 10) })) { fermerFeuille(); toast('Classement mis à jour ✓'); }
+  if (await sauverClassement(F.colle)) { fermerFeuille(); toast('Classement mis à jour ✓'); }
 }
 
 async function enregistrerClassement() {
   syncClassement();
   const lignes = F.lignes.filter(l => l.equipe);
-  if (await Store.set('equipe', 'classement', { lignes, maj: new Date().toISOString().slice(0, 10) })) { fermerFeuille(); toast('Classement mis à jour'); }
+  if (await sauverClassement(lignes)) { fermerFeuille(); toast('Classement mis à jour'); }
 }
 
 /* ---------------- Réglages ---------------- */

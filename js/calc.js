@@ -139,7 +139,9 @@ function noteMoyenne(jid, matchs) {
 const fmtNote = n => n == null ? '–' : n.toFixed(1).replace('.', ',');
 
 /* ---------- Bilan équipe ---------- */
+// Un match « non compté » (annulé par la FSGT) sort du bilan d'équipe ; les stats des joueurs restent
 function bilan(matchs) {
+  matchs = matchs.filter(m => !m.nonCompte);
   const s = { j: matchs.length, v: 0, n: 0, d: 0, bp: 0, bc: 0 };
   matchs.forEach(m => { const r = resultat(m); s[r === 'V' ? 'v' : r === 'N' ? 'n' : 'd']++; if (m.forfait) return; s.bp += +m.scoreNous || 0; s.bc += +m.scoreEux || 0; }); // un forfait compte au bilan, pas dans les buts
   return s;
@@ -210,7 +212,7 @@ function wrapped(saison) {
   const ms = matchsJoues(saison);
   const top = t => classement(t, ms)[0];
   const ecart = m => (m.scoreNous || 0) - (m.scoreEux || 0);
-  const plusGros = [...ms].filter(m => resultat(m) === 'V' && !m.forfait).sort((a, b) => ecart(b) - ecart(a) || b.scoreNous - a.scoreNous)[0];
+  const plusGros = [...ms].filter(m => resultat(m) === 'V' && !m.forfait && !m.nonCompte).sort((a, b) => ecart(b) - ecart(a) || b.scoreNous - a.scoreNous)[0];
   const presents = tousJoueurs().map(j => ({ id: j.id, ...tauxPresence(j.id, ms) })).filter(x => x.convoc).sort((a, b) => b.pres - a.pres || b.taux - a.taux)[0];
   return { ms, b: bilan(ms), buteur: top('buts'), passeur: top('passes'), hdm: top('hdm'), note: top('notes'), plusGros, presents };
 }
