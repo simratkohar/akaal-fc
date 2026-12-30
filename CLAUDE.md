@@ -118,6 +118,8 @@ Les stats saison sont **calculées** à partir de ces collections, jamais saisie
 - Le site **interdit les robots (robots.txt)** : pas de récupération automatique (pas de scraping, pas de GitHub Action qui lit le site).
 - À faire : (1) bouton « Classement officiel » qui ouvre https://www.footfsgtidf.org/ (l'adresse ne change pas selon la page, pas de lien direct vers le groupe) avec l'indication « Football à 7 → 93 Groupe 1 » ; (2) tableau saisi par le capitaine (équipe, points, joués, V, N, D, buts pour/contre), Akaal FC mis en avant ; collection `classement` ou doc `equipe/classement`.
 - Automatique seulement si la FSGT IDF donne son accord ou propose un flux.
+- Saison 2026-2027 : 1re partie = **brassage** (4 groupes, Akaal FC dans le 93 Groupe 1), puis à partir de janvier **poules avec matchs aller-retour** selon les classements du brassage. Doc `equipe/classement` {lignes, maj, titre, archives: [{titre, lignes, maj}]} : bouton capitaine « Nouvelle poule (garder ce classement) » qui range l'ancien tableau dans `archives` (onglets sur la page Classement).
+- `matchs.nonCompte` (bool) : match annulé par la FSGT, affiché « Non compté », exclu du bilan d'équipe (V/N/D, buts pour/contre, face-à-face) mais buts/passes/matchs joués des joueurs comptés (ex. défaite 5-4 contre FC Astro, remplacée par une victoire 5-0 par forfait le 14/12/2026).
 
 ## Prochaines étapes
 1. ✅ Code, design, PWA, Firebase (Spark) en production, règles publiées, données SportEasy importées, e-mails des joueurs enregistrés, lien visiteur `?voir`, version PC, classement par copier-coller.
