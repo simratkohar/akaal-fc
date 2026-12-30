@@ -574,14 +574,15 @@ async function partager(texte, titre = 'Akaal FC') {
 }
 /* Invitation au match : message général + lien direct vers la feuille de présence du match */
 function texteInvitation(mid) {
-  const m = Store.get('matchs', mid), l = lieuDe(m), u = l ? lienMaps(l) : null;
+  const m = Store.get('matchs', mid), l = lieuDe(m);
+  // Adresse en clair (pas de lien Google Maps) ; sans répéter le nom s'il est déjà dans l'adresse
+  const adr = !l ? null : !l.adresse ? l.nom : l.adresse.toLowerCase().includes((l.nom || '').toLowerCase()) ? l.adresse : `${l.nom}, ${l.adresse}`;
   const lim = limiteDe(m);
   return [
     `⚽ ${typeCourt(m)} · ${NOUS()} vs ${adv(m).nom}`,
     ``,
     `📅 ${maj1(fmtJour(m.date))} à ${fmtHeure(m.date)}`,
-    l ? `📍 ${l.nom}${l.adresse ? ' (' + l.adresse + ')' : ''}` : null,
-    u ? `🗺️ ${u}` : null,
+    adr ? `📍 ${adr}` : null,
     `👕 Foot à ${m.format} · ${m.domicile ? 'à domicile' : 'à l’extérieur'}`,
     ``,
     `Présent ou absent ? Réponds ici 👇`,
