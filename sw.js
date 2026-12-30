@@ -1,9 +1,9 @@
 /* Service worker : rend l'app installable et utilisable hors connexion.
    Stratégie « réseau d'abord » pour nos fichiers (les mises à jour arrivent
    tout de suite), cache en secours. Firebase n'est jamais mis en cache ici. */
-const CACHE = 'akaal-v39';
-const FICHIERS = ['./', 'index.html', 'manifest.json', 'css/app.css?v=39',
-  'js/config.js?v=39', 'js/utils.js?v=39', 'js/store.js?v=39', 'js/calc.js?v=39', 'js/app.js?v=39', 'js/forms.js?v=39', 'js/visuel.js?v=39',
+const CACHE = 'akaal-v40';
+const FICHIERS = ['./', 'index.html', 'manifest.json', 'css/app.css?v=40',
+  'js/config.js?v=40', 'js/utils.js?v=40', 'js/store.js?v=40', 'js/calc.js?v=40', 'js/app.js?v=40', 'js/forms.js?v=40', 'js/visuel.js?v=40',
   'assets/logo-256.png', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/icon-96.png'];
 
 self.addEventListener('install', e => {

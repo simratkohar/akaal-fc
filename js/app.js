@@ -77,8 +77,8 @@ function barreBas() {
   return `<nav class="bas"><div class="wrap">
     ${b('#/', 'home', 'Accueil', p === 'accueil')}
     ${b('#/calendrier', 'calendar_month', 'Calendrier', p === 'calendrier' || p === 'match')}
-    ${Store.capitaine ? `<button class="plus" onclick="formMatch()"><span class="rond-plus">${ic('add')}</span>Match</button>` : ''}
-    ${b('#/stats', 'leaderboard', 'Stats', ['stats', 'classement', 'bilan'].includes(p))}
+    ${Store.capitaine ? `<button class="plus" onclick="formMatch()"><span class="rond-plus">${ic('add')}</span>Match</button>` : b('#/classement', 'format_list_numbered', 'Classement', p === 'classement')}
+    ${b('#/stats', 'leaderboard', 'Stats', ['stats', 'bilan'].includes(p) || (Store.capitaine && p === 'classement'))}
     ${b('#/effectif', 'groups', 'Effectif', p === 'effectif' || (p === 'joueur'))}
   </div></nav>`;
 }
@@ -474,7 +474,7 @@ async function nouvellePhase() {
 }
 function pageClassement(code) {
   const cfg = Store.config(), c = Store.get('equipe', 'classement'), l = classementFSGT();
-  let h = `<a class="retour" href="#/stats">${ic('arrow_back')} Stats</a>`;
+  let h = Store.capitaine ? `<a class="retour" href="#/stats">${ic('arrow_back')} Stats</a>` : '';
   if (code) {
     const x = lienClassement(code);
     if (!x) return h + vide('Lien invalide', 'link_off');
